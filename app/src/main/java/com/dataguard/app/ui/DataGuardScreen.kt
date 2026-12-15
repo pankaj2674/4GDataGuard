@@ -116,7 +116,7 @@ fun DataGuardScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "4G DataGuard",
+                            text = "5G DataGuard",
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp
                         )
@@ -165,7 +165,7 @@ fun DataGuardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Live 4G Monitor",
+                                text = "Live 5G Monitor",
                                 color = TextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
@@ -183,7 +183,7 @@ fun DataGuardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "LTE Only",
+                                    text = "5G Only",
                                     color = AccentGreen,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -220,71 +220,33 @@ fun DataGuardScreen(
                 }
             }
 
-            // 2. Daily 2GB Data Limit Tracker
+            // 2. Today's 5G Usage (Unlimited 5G)
             item {
                 val usage = uiState.dailyUsage
-                val progress = if (usage.limitMb > 0) {
-                    (usage.usedMb.toFloat() / usage.limitMb.toFloat()).coerceIn(0f, 1f)
-                } else 0f
-                val barColor = when {
-                    progress >= 0.95f -> AlertRed
-                    progress >= 0.80f -> WarningAmber
-                    else -> AccentGreen
-                }
-
                 Card(
                     colors = CardDefaults.cardColors(containerColor = SurfaceDark),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Daily Mobile Data",
-                                color = TextSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            IconButton(
-                                onClick = { showLimitDialog = true },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Edit daily limit",
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "Today's 5G Usage",
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
 
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "${usage.usedMb} MB / ${usage.limitMb} MB used",
+                            text = "${usage.usedMb} MB used today • Unlimited 5G",
                             color = TextPrimary,
-                            fontSize = 18.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = barColor,
-                            trackColor = SurfaceVariantDark
-                        )
-
                         if (!uiState.hasUsagePermission) {
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             TextButton(
                                 onClick = onRequestUsagePermission,
                                 contentPadding = PaddingValues(0.dp)
@@ -361,7 +323,7 @@ fun DataGuardScreen(
                 )
             }
 
-            // 5. App List
+            // 5. App List (Allowed on Top, Blocked at Bottom)
             if (uiState.isLoadingApps) {
                 item {
                     Box(
@@ -374,40 +336,60 @@ fun DataGuardScreen(
                     }
                 }
             } else {
-                items(filteredApps, key = { it.packageName }) { app ->
-                    val isFocus = uiState.focusModeEnabled
-                    val isChecked = if (isFocus) {
+                val isFocus = uiState.focusModeEnabled
+                val (allowedApps, blockedApps) = filteredApps.partition { app ->
+                    if (isFocus) {
                         uiState.focusAllowedPackages.contains(app.packageName)
                     } else {
-                        uiState.blockedPackages.contains(app.packageName)
+                        !uiState.blockedPackages.contains(app.packageName)
                     }
-                    val statusLabel = if (isFocus) {
-                        if (isChecked) "Allowed" else "Blocked"
-                    } else {
-                        if (isChecked) "Blocked" else "Allow Internet"
-                    }
+                }
 
-                    AppToggleRow(
-                        app = app,
-                        checked = isChecked,
-                        statusLabel = statusLabel,
-                        isBlockSwitch = !isFocus,
-                        onToggle = { viewModel.toggleAppRule(app.packageName) }
-                    )
+                if (allowedApps.isNotEmpty()) {
+                    item(key = "header_allowed") {
+                        Text(
+                            text = "Allowed Apps (${allowedApps.size})",
+                            color = AccentGreen,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                        )
+                    }
+                    items(allowedApps, key = { "allowed_${it.packageName}" }) { app ->
+                        val isChecked = isFocus
+                        AppToggleRow(
+                            app = app,
+                            checked = isChecked,
+                            statusLabel = if (isFocus) "Allowed" else "Allow Internet",
+                            isBlockSwitch = !isFocus,
+                            onToggle = { viewModel.toggleAppRule(app.packageName) }
+                        )
+                    }
+                }
+
+                if (blockedApps.isNotEmpty()) {
+                    item(key = "header_blocked") {
+                        Text(
+                            text = "Blocked Apps (${blockedApps.size})",
+                            color = AlertRed,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                        )
+                    }
+                    items(blockedApps, key = { "blocked_${it.packageName}" }) { app ->
+                        val isChecked = !isFocus
+                        AppToggleRow(
+                            app = app,
+                            checked = isChecked,
+                            statusLabel = "Blocked",
+                            isBlockSwitch = !isFocus,
+                            onToggle = { viewModel.toggleAppRule(app.packageName) }
+                        )
+                    }
                 }
             }
         }
-    }
-
-    if (showLimitDialog) {
-        DailyLimitDialog(
-            currentLimitMb = uiState.dailyUsage.limitMb,
-            onDismiss = { showLimitDialog = false },
-            onSave = { newLimit ->
-                viewModel.updateDailyLimitMb(newLimit)
-                showLimitDialog = false
-            }
-        )
     }
 }
 

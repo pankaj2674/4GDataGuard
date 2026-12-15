@@ -74,7 +74,7 @@ class BlackholeVpnService : VpnService() {
         val blockedList = resolveBlockedPackages(prefs)
 
         val builder = Builder()
-            .setSession("4G DataGuard")
+            .setSession("5G DataGuard")
             .addAddress("10.0.0.2", 32)
             .addRoute("0.0.0.0", 0)
             .setMtu(1500)
@@ -194,10 +194,10 @@ class BlackholeVpnService : VpnService() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "4G DataGuard Status",
+            "5G DataGuard Status",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Shows live 4G speed, ping, and DataGuard protection status"
+            description = "Shows live 5G speed, ping, and DataGuard protection status"
         }
         nm.createNotificationChannel(channel)
         startForeground(NOTIFICATION_ID, buildNotification(stats))
@@ -220,7 +220,7 @@ class BlackholeVpnService : VpnService() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-            .setContentTitle("4G DataGuard Active")
+            .setContentTitle("5G DataGuard Active")
             .setContentText(content)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

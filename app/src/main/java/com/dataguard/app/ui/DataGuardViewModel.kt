@@ -29,7 +29,7 @@ data class DataGuardUiState(
     val focusModeEnabled: Boolean = false,
     val focusAllowedPackages: Set<String> = emptySet(),
     val searchQuery: String = "",
-    val dailyUsage: DailyUsageResult = DailyUsageResult(0L, PreferencesManager.DEFAULT_LIMIT_MB, false),
+    val dailyUsage: DailyUsageResult = DailyUsageResult(0L, false),
     val hasUsagePermission: Boolean = false,
     val isLoadingApps: Boolean = true
 )
@@ -90,7 +90,7 @@ class DataGuardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.IO) {
             val ctx = getApplication<Application>()
             val hasPerm = DataUsageTracker.hasUsageStatsPermission(ctx)
-            val usage = DataUsageTracker.getTodayMobileUsage(ctx, prefs)
+            val usage = DataUsageTracker.getTodayMobileUsage(ctx)
             _uiState.value = _uiState.value.copy(
                 dailyUsage = usage,
                 hasUsagePermission = hasPerm
@@ -121,11 +121,6 @@ class DataGuardViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.value = _uiState.value.copy(blockedPackages = current)
         }
         reloadVpnIfActive()
-    }
-
-    fun updateDailyLimitMb(limitMb: Int) {
-        prefs.dailyLimitMb = limitMb
-        refreshDataUsage()
     }
 
     private fun reloadVpnIfActive() {
