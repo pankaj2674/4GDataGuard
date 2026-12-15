@@ -1,0 +1,140 @@
+package com.dataguard.app.ui
+
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.dataguard.app.data.PreferencesManager
+import com.dataguard.app.monitor.DailyUsageResult
+import com.dataguard.app.monitor.DataUsageTracker
+import com.dataguard.app.vpn.BlackholeVpnService
+import com.dataguard.app.vpn.LiveNetworkStats
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class InstalledAppItem(
+    val packageName: String,
+    val appName: String,
+    val icon: Drawable?
+)
+
+data class DataGuardUiState(
+    val apps: List<InstalledAppItem> = emptyList(),
+    val blockedPackages: Set<String> = emptySet(),
+    val focusModeEnabled: Boolean = false,
+    val focusAllowedPackages: Set<String> = emptySet(),
+    val searchQuery: String = "",
+    val dailyUsage: DailyUsageResult = DailyUsageResult(0L, PreferencesManager.DEFAULT_LIMIT_MB, false),
+    val hasUsagePermission: Boolean = false,
+    val isLoadingApps: Boolean = true
+)
+
+class DataGuardViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val prefs = PreferencesManager(application)
+
+    private val _uiState = MutableStateFlow(
+        DataGuardUiState(
+            blockedPackages = prefs.blockedPackages,
+            focusModeEnabled = prefs.focusModeEnabled,
+            focusAllowedPackages = prefs.focusAllowedPackages,
+            hasUsagePermission = DataUsageTracker.hasUsageStatsPermission(application)
+        )
+    )
+    val uiState: StateFlow<DataGuardUiState> = _uiState.asStateFlow()
+
+    val liveStats: StateFlow<LiveNetworkStats> = BlackholeVpnService.liveStats
+
+    init {
+        loadInstalledApps()
+        refreshDataUsage()
+    }
+
+    fun loadInstalledApps() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ctx = getApplication<Application>()
+            val pm = ctx.packageManager
+            val selfPkg = ctx.packageName
+
+            val installed = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                .asSequence()
+                .filter { it.packageName != selfPkg }
+                .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
+                .map { appInfo ->
+                    InstalledAppItem(
+                        packageName = appInfo.packageName,
+                        appName = pm.getApplicationLabel(appInfo).toString(),
+                        icon = try {
+                            pm.getApplicationIcon(appInfo.packageName)
+                        } catch (_: Exception) {
+                            null
+                        }
+                    )
+                }
+                .sortedBy { it.appName.lowercase() }
+                .toList()
+
+            _uiState.value = _uiState.value.copy(
+                apps = installed,
+                isLoadingApps = false
+            )
+        }
+    }
+
+    fun refreshDataUsage() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ctx = getApplication<Application>()
+            val hasPerm = DataUsageTracker.hasUsageStatsPermission(ctx)
+            val usage = DataUsageTracker.getTodayMobileUsage(ctx, prefs)
+            _uiState.value = _uiState.value.copy(
+                dailyUsage = usage,
+                hasUsagePermission = hasPerm
+            )
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _uiState.value = _uiState.value.copy(searchQuery = query)
+    }
+
+    fun toggleFocusMode(enabled: Boolean) {
+        prefs.focusModeEnabled = enabled
+        _uiState.value = _uiState.value.copy(focusModeEnabled = enabled)
+        reloadVpnIfActive()
+    }
+
+    fun toggleAppRule(packageName: String) {
+        if (_uiState.value.focusModeEnabled) {
+            val current = _uiState.value.focusAllowedPackages.toMutableSet()
+            if (current.contains(packageName)) current.remove(packageName) else current.add(packageName)
+            prefs.focusAllowedPackages = current
+            _uiState.value = _uiState.value.copy(focusAllowedPackages = current)
+        } else {
+            val current = _uiState.value.blockedPackages.toMutableSet()
+            if (current.contains(packageName)) current.remove(packageName) else current.add(packageName)
+            prefs.blockedPackages = current
+            _uiState.value = _uiState.value.copy(blockedPackages = current)
+        }
+        reloadVpnIfActive()
+    }
+
+    fun updateDailyLimitMb(limitMb: Int) {
+        prefs.dailyLimitMb = limitMb
+        refreshDataUsage()
+    }
+
+    private fun reloadVpnIfActive() {
+        if (liveStats.value.isVpnActive) {
+            val ctx = getApplication<Application>()
+            val intent = Intent(ctx, BlackholeVpnService::class.java).apply {
+                action = BlackholeVpnService.ACTION_RELOAD
+            }
+            ctx.startForegroundService(intent)
+        }
+    }
+}
