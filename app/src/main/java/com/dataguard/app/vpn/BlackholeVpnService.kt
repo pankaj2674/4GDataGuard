@@ -111,15 +111,14 @@ class BlackholeVpnService : VpnService() {
         blackholeJob = serviceScope.launch {
             val input = FileInputStream(pfd.fileDescriptor)
             val buffer = ByteArray(32767)
-            while (isActive) {
-                try {
+            try {
+                while (isActive) {
                     // Read and immediately drop/ignore packets (Blackhole)
                     val length = input.read(buffer)
                     if (length < 0) break
-                } catch (_: Exception) {
-                    if (!isActive) break
-                    delay(100L)
                 }
+            } catch (_: Exception) {
+                // Interface closed
             }
         }
     }
@@ -166,9 +165,7 @@ class BlackholeVpnService : VpnService() {
                 lastTx = currentTx
                 lastTime = now
 
-                val pingHost = PreferencesManager(this@BlackholeVpnService).selectedPingServer
-                    .takeIf { it == "1.1.1.1" || it == "8.8.8.8" || it == "9.9.9.9" } ?: "1.1.1.1"
-                val ping = measurePingMs(pingHost, 53, 1200)
+                val ping = measurePingMs("1.1.1.1", 53, 1200)
                 val snapshot = LiveNetworkStats(
                     isVpnActive = true,
                     downloadKbps = dlKbps,
@@ -260,17 +257,5 @@ class BlackholeVpnService : VpnService() {
 
         private val _liveStats = MutableStateFlow(LiveNetworkStats())
         val liveStats: StateFlow<LiveNetworkStats> = _liveStats.asStateFlow()
-
-        fun pingServerOnce(host: String): Int {
-            return try {
-                val start = System.nanoTime()
-                Socket().use { socket ->
-                    socket.connect(InetSocketAddress(host, 53), 1200)
-                }
-                ((System.nanoTime() - start) / 1_000_000L).toInt().coerceAtLeast(1)
-            } catch (_: Exception) {
-                -1
-            }
-        }
     }
 }

@@ -3,7 +3,6 @@ package com.dataguard.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -59,13 +58,6 @@ class MainActivity : ComponentActivity() {
                     },
                     onRequestUsagePermission = {
                         startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    },
-                    onRequestKeepAlive = {
-                        val intent = Intent(
-                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                            Uri.parse("package:$packageName")
-                        )
-                        startActivity(intent)
                     }
                 )
             }

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NetworkCheck
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
@@ -83,8 +82,7 @@ fun DataGuardScreen(
     viewModel: DataGuardViewModel,
     onToggleVpn: (Boolean) -> Unit,
     onOpenLteOnly: () -> Unit,
-    onRequestUsagePermission: () -> Unit,
-    onRequestKeepAlive: () -> Unit
+    onRequestUsagePermission: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val liveStats by viewModel.liveStats.collectAsState()
@@ -153,45 +151,7 @@ fun DataGuardScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            // 1. Live 5G Speed & Ping + 1-Tap 5G Only
-            if (!uiState.isBatteryOptimizationIgnored) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = SurfaceVariantDark),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Allow background activity so VPN stays alive",
-                                color = WarningAmber,
-                                fontSize = 12.sp,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            OutlinedButton(
-                                onClick = onRequestKeepAlive,
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Keep Alive",
-                                    color = AccentGreen,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
+            // 1. Live 4G Speed & Ping + 1-Tap LTE Only
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = SurfaceDark),
@@ -205,7 +165,7 @@ fun DataGuardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Live 5G Monitor",
+                                text = "Live 4G Monitor",
                                 color = TextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
@@ -223,7 +183,7 @@ fun DataGuardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "5G Only",
+                                    text = "LTE Only",
                                     color = AccentGreen,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -237,13 +197,6 @@ fun DataGuardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            val displayPing = uiState.manualPingMs ?: liveStats.pingMs
-                            val pingColor = when {
-                                displayPing < 0 -> TextSecondary
-                                displayPing < 50 -> AccentGreen
-                                displayPing <= 120 -> WarningAmber
-                                else -> AlertRed
-                            }
                             SpeedStatItem(
                                 icon = Icons.Default.ArrowDownward,
                                 label = "Download",
@@ -258,88 +211,80 @@ fun DataGuardScreen(
                             )
                             SpeedStatItem(
                                 icon = Icons.Default.NetworkCheck,
-                                label = "Ping (${uiState.selectedPingServer})",
-                                value = if (displayPing >= 0) "$displayPing ms" else "--",
-                                tint = pingColor
+                                label = "Ping (1.1.1.1)",
+                                value = if (liveStats.pingMs >= 0) "${liveStats.pingMs} ms" else "--",
+                                tint = if (liveStats.pingMs in 1..80) AccentGreen else WarningAmber
                             )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val servers = listOf(
-                                "1.1.1.1" to "Cloudflare",
-                                "8.8.8.8" to "Google",
-                                "9.9.9.9" to "Quad9"
-                            )
-                            servers.forEach { (ip, label) ->
-                                val selected = uiState.selectedPingServer == ip
-                                OutlinedButton(
-                                    onClick = { viewModel.selectPingServer(ip) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (selected) AccentGreen.copy(alpha = 0.15f) else Color.Transparent
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(30.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        color = if (selected) AccentGreen else TextSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.weight(1f))
-                            IconButton(
-                                onClick = { viewModel.testPingNow() },
-                                enabled = !uiState.isTestingPing,
-                                modifier = Modifier.size(30.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Test Now",
-                                    tint = AccentGreen,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            // 2. Today's 5G Usage (Unlimited 5G)
+            // 2. Daily 2GB Data Limit Tracker
             item {
                 val usage = uiState.dailyUsage
+                val progress = if (usage.limitMb > 0) {
+                    (usage.usedMb.toFloat() / usage.limitMb.toFloat()).coerceIn(0f, 1f)
+                } else 0f
+                val barColor = when {
+                    progress >= 0.95f -> AlertRed
+                    progress >= 0.80f -> WarningAmber
+                    else -> AccentGreen
+                }
+
                 Card(
                     colors = CardDefaults.cardColors(containerColor = SurfaceDark),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "Today's 5G Usage",
-                            color = TextSecondary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Daily Mobile Data",
+                                color = TextSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            IconButton(
+                                onClick = { showLimitDialog = true },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit daily limit",
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "${usage.usedMb} MB used today • Unlimited 5G",
+                            text = "${usage.usedMb} MB / ${usage.limitMb} MB used",
                             color = TextPrimary,
-                            fontSize = 17.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
 
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = barColor,
+                            trackColor = SurfaceVariantDark
+                        )
+
                         if (!uiState.hasUsagePermission) {
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             TextButton(
                                 onClick = onRequestUsagePermission,
                                 contentPadding = PaddingValues(0.dp)
@@ -416,7 +361,7 @@ fun DataGuardScreen(
                 )
             }
 
-            // 5. App List (Allowed on Top, Blocked at Bottom)
+            // 5. App List
             if (uiState.isLoadingApps) {
                 item {
                     Box(
@@ -437,52 +382,41 @@ fun DataGuardScreen(
                         !uiState.blockedPackages.contains(app.packageName)
                     }
                 }
+                val sortedApps = allowedApps + blockedApps
 
-                if (allowedApps.isNotEmpty()) {
-                    item(key = "header_allowed") {
-                        Text(
-                            text = "Allowed Apps (${allowedApps.size})",
-                            color = AccentGreen,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                        )
+                items(sortedApps, key = { it.packageName }) { app ->
+                    val isChecked = if (isFocus) {
+                        uiState.focusAllowedPackages.contains(app.packageName)
+                    } else {
+                        uiState.blockedPackages.contains(app.packageName)
                     }
-                    items(allowedApps, key = { "allowed_${it.packageName}" }) { app ->
-                        val isChecked = isFocus
-                        AppToggleRow(
-                            app = app,
-                            checked = isChecked,
-                            statusLabel = if (isFocus) "Allowed" else "Allow Internet",
-                            isBlockSwitch = !isFocus,
-                            onToggle = { viewModel.toggleAppRule(app.packageName) }
-                        )
+                    val statusLabel = if (isFocus) {
+                        if (isChecked) "Allowed" else "Blocked"
+                    } else {
+                        if (isChecked) "Blocked" else "Allow Internet"
                     }
-                }
 
-                if (blockedApps.isNotEmpty()) {
-                    item(key = "header_blocked") {
-                        Text(
-                            text = "Blocked Apps (${blockedApps.size})",
-                            color = AlertRed,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                        )
-                    }
-                    items(blockedApps, key = { "blocked_${it.packageName}" }) { app ->
-                        val isChecked = !isFocus
-                        AppToggleRow(
-                            app = app,
-                            checked = isChecked,
-                            statusLabel = "Blocked",
-                            isBlockSwitch = !isFocus,
-                            onToggle = { viewModel.toggleAppRule(app.packageName) }
-                        )
-                    }
+                    AppToggleRow(
+                        app = app,
+                        checked = isChecked,
+                        statusLabel = statusLabel,
+                        isBlockSwitch = !isFocus,
+                        onToggle = { viewModel.toggleAppRule(app.packageName) }
+                    )
                 }
             }
         }
+    }
+
+    if (showLimitDialog) {
+        DailyLimitDialog(
+            currentLimitMb = uiState.dailyUsage.limitMb,
+            onDismiss = { showLimitDialog = false },
+            onSave = { newLimit ->
+                viewModel.updateDailyLimitMb(newLimit)
+                showLimitDialog = false
+            }
+        )
     }
 }
 

@@ -1,11 +1,9 @@
 package com.dataguard.app.ui
 
 import android.app.Application
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
-import android.os.PowerManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dataguard.app.data.PreferencesManager
@@ -31,12 +29,8 @@ data class DataGuardUiState(
     val focusModeEnabled: Boolean = false,
     val focusAllowedPackages: Set<String> = emptySet(),
     val searchQuery: String = "",
-    val dailyUsage: DailyUsageResult = DailyUsageResult(0L, false),
+    val dailyUsage: DailyUsageResult = DailyUsageResult(0L, PreferencesManager.DEFAULT_LIMIT_MB, false),
     val hasUsagePermission: Boolean = false,
-    val isBatteryOptimizationIgnored: Boolean = true,
-    val selectedPingServer: String = "1.1.1.1",
-    val manualPingMs: Int? = null,
-    val isTestingPing: Boolean = false,
     val isLoadingApps: Boolean = true
 )
 
@@ -49,9 +43,6 @@ class DataGuardViewModel(application: Application) : AndroidViewModel(applicatio
             blockedPackages = prefs.blockedPackages,
             focusModeEnabled = prefs.focusModeEnabled,
             focusAllowedPackages = prefs.focusAllowedPackages,
-            selectedPingServer = prefs.selectedPingServer.takeIf {
-                it == "1.1.1.1" || it == "8.8.8.8" || it == "9.9.9.9"
-            } ?: "1.1.1.1",
             hasUsagePermission = DataUsageTracker.hasUsageStatsPermission(application)
         )
     )
@@ -99,37 +90,16 @@ class DataGuardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.IO) {
             val ctx = getApplication<Application>()
             val hasPerm = DataUsageTracker.hasUsageStatsPermission(ctx)
-            val usage = DataUsageTracker.getTodayMobileUsage(ctx)
-            val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
-            val batteryIgnored = pm.isIgnoringBatteryOptimizations(ctx.packageName)
+            val usage = DataUsageTracker.getTodayMobileUsage(ctx, prefs)
             _uiState.value = _uiState.value.copy(
                 dailyUsage = usage,
-                hasUsagePermission = hasPerm,
-                isBatteryOptimizationIgnored = batteryIgnored
+                hasUsagePermission = hasPerm
             )
         }
     }
 
     fun updateSearchQuery(query: String) {
         _uiState.value = _uiState.value.copy(searchQuery = query)
-    }
-
-    fun selectPingServer(server: String) {
-        prefs.selectedPingServer = server
-        _uiState.value = _uiState.value.copy(selectedPingServer = server)
-        testPingNow()
-    }
-
-    fun testPingNow() {
-        val server = _uiState.value.selectedPingServer
-        _uiState.value = _uiState.value.copy(isTestingPing = true)
-        viewModelScope.launch(Dispatchers.IO) {
-            val ms = BlackholeVpnService.pingServerOnce(server)
-            _uiState.value = _uiState.value.copy(
-                manualPingMs = ms,
-                isTestingPing = false
-            )
-        }
     }
 
     fun toggleFocusMode(enabled: Boolean) {
@@ -151,6 +121,11 @@ class DataGuardViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.value = _uiState.value.copy(blockedPackages = current)
         }
         reloadVpnIfActive()
+    }
+
+    fun updateDailyLimitMb(limitMb: Int) {
+        prefs.dailyLimitMb = limitMb
+        refreshDataUsage()
     }
 
     private fun reloadVpnIfActive() {
