@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
@@ -236,6 +237,13 @@ fun DataGuardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val displayPing = uiState.manualPingMs ?: liveStats.pingMs
+                            val pingColor = when {
+                                displayPing < 0 -> TextSecondary
+                                displayPing < 50 -> AccentGreen
+                                displayPing <= 120 -> WarningAmber
+                                else -> AlertRed
+                            }
                             SpeedStatItem(
                                 icon = Icons.Default.ArrowDownward,
                                 label = "Download",
@@ -250,10 +258,56 @@ fun DataGuardScreen(
                             )
                             SpeedStatItem(
                                 icon = Icons.Default.NetworkCheck,
-                                label = "Ping (1.1.1.1)",
-                                value = if (liveStats.pingMs >= 0) "${liveStats.pingMs} ms" else "--",
-                                tint = if (liveStats.pingMs in 1..80) AccentGreen else WarningAmber
+                                label = "Ping (${uiState.selectedPingServer})",
+                                value = if (displayPing >= 0) "$displayPing ms" else "--",
+                                tint = pingColor
                             )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val servers = listOf(
+                                "1.1.1.1" to "Cloudflare",
+                                "8.8.8.8" to "Google",
+                                "9.9.9.9" to "Quad9"
+                            )
+                            servers.forEach { (ip, label) ->
+                                val selected = uiState.selectedPingServer == ip
+                                OutlinedButton(
+                                    onClick = { viewModel.selectPingServer(ip) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (selected) AccentGreen.copy(alpha = 0.15f) else Color.Transparent
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(30.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (selected) AccentGreen else TextSecondary,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            IconButton(
+                                onClick = { viewModel.testPingNow() },
+                                enabled = !uiState.isTestingPing,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Test Now",
+                                    tint = AccentGreen,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }

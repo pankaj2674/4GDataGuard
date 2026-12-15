@@ -166,7 +166,9 @@ class BlackholeVpnService : VpnService() {
                 lastTx = currentTx
                 lastTime = now
 
-                val ping = measurePingMs("1.1.1.1", 53, 1200)
+                val pingHost = PreferencesManager(this@BlackholeVpnService).selectedPingServer
+                    .takeIf { it == "1.1.1.1" || it == "8.8.8.8" || it == "9.9.9.9" } ?: "1.1.1.1"
+                val ping = measurePingMs(pingHost, 53, 1200)
                 val snapshot = LiveNetworkStats(
                     isVpnActive = true,
                     downloadKbps = dlKbps,
@@ -258,5 +260,17 @@ class BlackholeVpnService : VpnService() {
 
         private val _liveStats = MutableStateFlow(LiveNetworkStats())
         val liveStats: StateFlow<LiveNetworkStats> = _liveStats.asStateFlow()
+
+        fun pingServerOnce(host: String): Int {
+            return try {
+                val start = System.nanoTime()
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress(host, 53), 1200)
+                }
+                ((System.nanoTime() - start) / 1_000_000L).toInt().coerceAtLeast(1)
+            } catch (_: Exception) {
+                -1
+            }
+        }
     }
 }
