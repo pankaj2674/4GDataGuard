@@ -82,7 +82,8 @@ fun DataGuardScreen(
     viewModel: DataGuardViewModel,
     onToggleVpn: (Boolean) -> Unit,
     onOpenLteOnly: () -> Unit,
-    onRequestUsagePermission: () -> Unit
+    onRequestUsagePermission: () -> Unit,
+    onRequestKeepAlive: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val liveStats by viewModel.liveStats.collectAsState()
@@ -151,7 +152,45 @@ fun DataGuardScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
-            // 1. Live 4G Speed & Ping + 1-Tap LTE Only
+            // 1. Live 5G Speed & Ping + 1-Tap 5G Only
+            if (!uiState.isBatteryOptimizationIgnored) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = SurfaceVariantDark),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Allow background activity so VPN stays alive",
+                                color = WarningAmber,
+                                fontSize = 12.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = onRequestKeepAlive,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Keep Alive",
+                                    color = AccentGreen,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = SurfaceDark),

@@ -111,14 +111,15 @@ class BlackholeVpnService : VpnService() {
         blackholeJob = serviceScope.launch {
             val input = FileInputStream(pfd.fileDescriptor)
             val buffer = ByteArray(32767)
-            try {
-                while (isActive) {
+            while (isActive) {
+                try {
                     // Read and immediately drop/ignore packets (Blackhole)
                     val length = input.read(buffer)
                     if (length < 0) break
+                } catch (_: Exception) {
+                    if (!isActive) break
+                    delay(100L)
                 }
-            } catch (_: Exception) {
-                // Interface closed
             }
         }
     }

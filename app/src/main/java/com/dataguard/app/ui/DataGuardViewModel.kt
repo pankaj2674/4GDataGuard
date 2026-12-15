@@ -1,9 +1,11 @@
 package com.dataguard.app.ui
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.os.PowerManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dataguard.app.data.PreferencesManager
@@ -31,6 +33,7 @@ data class DataGuardUiState(
     val searchQuery: String = "",
     val dailyUsage: DailyUsageResult = DailyUsageResult(0L, false),
     val hasUsagePermission: Boolean = false,
+    val isBatteryOptimizationIgnored: Boolean = true,
     val isLoadingApps: Boolean = true
 )
 
@@ -91,9 +94,12 @@ class DataGuardViewModel(application: Application) : AndroidViewModel(applicatio
             val ctx = getApplication<Application>()
             val hasPerm = DataUsageTracker.hasUsageStatsPermission(ctx)
             val usage = DataUsageTracker.getTodayMobileUsage(ctx)
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val batteryIgnored = pm.isIgnoringBatteryOptimizations(ctx.packageName)
             _uiState.value = _uiState.value.copy(
                 dailyUsage = usage,
-                hasUsagePermission = hasPerm
+                hasUsagePermission = hasPerm,
+                isBatteryOptimizationIgnored = batteryIgnored
             )
         }
     }
